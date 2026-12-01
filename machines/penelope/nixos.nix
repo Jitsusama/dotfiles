@@ -75,9 +75,11 @@
 
   # The resolver answers a .local name with a link-local IPv6 address and
   # no interface, which ssh can't connect to, so it asks for IPv4 alone.
-  # Root reaches methuselah's Linux VM to build there as optimus does:
-  # through the Mac's builder account, whose key may only forward to the
-  # VM's SSH, with a key of root's own made once below.
+  # Root reaches methuselah's Linux VM as optimus does, for a build asked
+  # of it by hand, such as one for aarch64-linux, which the VM builds
+  # natively; penelope's updates build nothing there. It goes through the
+  # Mac's builder account, whose key may only forward to the VM's SSH,
+  # with a key of root's own made once below.
   programs.ssh.extraConfig = ''
     Host methuselah.local
       AddressFamily inet
