@@ -129,9 +129,6 @@
   # 10.8 GB of swap, and left Joel's session waiting on memory for 22% of
   # a 10 s stretch (10-31).
   nix.settings.cores = 3;
-  # methuselah's VM fetches what a cache holds itself, rather than this
-  # laptop sending it over Wi-Fi.
-  nix.settings.builders-use-substitutes = true;
   nix.settings.max-jobs = 2;
 
   # penelope works for the personal realm with its lid shut. On a charger,
@@ -170,23 +167,15 @@
   # start.
   jitsusama.update-to-main = {
     output = "nixosConfigurations.penelope.config.system.build.toplevel";
-    # Heavy pieces build on methuselah's Linux VM rather than this laptop,
-    # such as core's patched Qt, which no cache holds. Away from home, or when the
-    # VM fails one, it builds here as before, two at a time with three cores
-    # each, unless the laptop is already busy. The VM has four cores and the
-    # Mac beside it is busy with its own work, so it takes two pieces at a
-    # time: at four, three crates' tests that race or wait on a clock
-    # failed there on 14 November, and each time the batch came back here.
-    # It offers no big-parallel: penelope's kernel and its other heaviest
-    # pieces build only on optimus, which signs them with the key penelope
-    # trusts and copies them here, or on penelope itself, never on the
-    # Rosetta VM, whose output nothing here can check (17 November).
-    elsewhere = true;
-    builders = "ssh-ng://methuselah-linux x86_64-linux - 2 1 benchmark";
-    here = {
-      maxJobs = 2;
-      cores = 3;
-    };
+    # Every piece builds on penelope itself, two at a time with three cores
+    # each, or comes from a cache or from optimus, which builds its kernel.
+    # Its heavy pieces went to methuselah's Linux VM until 1 December, which
+    # builds x86_64-linux only through Rosetta: three tests that a program
+    # which can't start fails to start failed there alone that night
+    # (night-shift's, pi-spawner's and tuple-call's), so three updates
+    # failed, and a piece mustn't pass or fail by the builder it lands on.
+    # A process Rosetta starts seems to lose the error a failed start
+    # reports.
     # A whole system's build of 1,757 pieces grew the daemon's worker to
     # about 8 GB on this 7.4 GB laptop and oomd stopped it, and the worker
     # grows the same wherever its pieces build. In batches of at most 100, no

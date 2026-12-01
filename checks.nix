@@ -397,37 +397,28 @@ let
           }
         ];
 
-      # penelope's updates send their heavy pieces to methuselah's Linux VM,
-      # building here only what it can't take, and still in batches, since the
-      # daemon's worker grows with a build's pieces wherever they build.
-      penelope-builds-on-methuselah =
+      # penelope's updates build every piece on penelope itself, in batches,
+      # since the daemon's worker grows with a build's pieces wherever they
+      # build, and never on a builder that runs x86_64-linux through Rosetta,
+      # where three tests failed alone on 1 December.
+      penelope-builds-its-own-updates =
         let
           inherit (penelope.config.jitsusama) update-to-main;
         in
-        holds "penelope-builds-on-methuselah" [
+        holds "penelope-builds-its-own-updates" [
           {
-            holds = update-to-main.elsewhere;
-            broke = "penelope's updates build every piece on the laptop.";
+            holds = !update-to-main.elsewhere && update-to-main.builders == null;
+            broke = "penelope's updates send pieces to builders, such as methuselah's Rosetta VM, where a test can fail that passes on penelope.";
           }
           {
-            holds = lib.hasPrefix "ssh-ng://methuselah-linux " (toString update-to-main.builders);
-            broke = "penelope's updates don't send their heavy pieces to methuselah's Linux VM.";
-          }
-          {
-            holds = update-to-main.here != null;
-            broke = "penelope's updates fail away from home, where methuselah's VM can't be reached, rather than building on the laptop.";
+            holds =
+              penelope.config.nix.buildMachines == [ ]
+              && (penelope.config.nix.settings.builders or "") == "";
+            broke = "penelope's Nix names a builder, so its updates' pieces can land where they don't build as they do on penelope.";
           }
           {
             holds = update-to-main.batches != null;
             broke = "penelope's updates give one build every piece at once, which grew the daemon's worker past the laptop's memory.";
-          }
-          {
-            holds = penelope.config.nix.settings.builders-use-substitutes or false;
-            broke = "methuselah's VM gets every input from penelope over Wi-Fi rather than from the cache.";
-          }
-          {
-            holds = !(lib.hasInfix "big-parallel" (toString update-to-main.builders));
-            broke = "penelope's updates offer methuselah's Rosetta VM big-parallel work, such as its kernel, whose output penelope can't check, since only optimus's key and the cache's are trusted.";
           }
           {
             holds =
