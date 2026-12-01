@@ -412,12 +412,17 @@ let
           }
           {
             holds =
-              # NixOS sets builders to null where no machine is named.
+              # With no machine named, NixOS leaves builders null and writes
+              # no /etc/nix/machines, and a builders line in extraOptions
+              # would win over both.
               penelope.config.nix.buildMachines == [ ]
               && builtins.elem (penelope.config.nix.settings.builders or null) [
                 null
                 ""
-              ];
+              ]
+              && !(lib.any (line: builtins.match "[[:space:]]*builders[[:space:]]*=.*" line != null) (
+                lib.splitString "\n" penelope.config.nix.extraOptions
+              ));
             broke = "penelope's Nix names a builder, so its updates' pieces can land where they don't build as they do on penelope.";
           }
           {
