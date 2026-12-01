@@ -105,8 +105,9 @@ Boot. It follows this repository's main and core.nix's main by itself
 reaches it within minutes. A change that compiles its kernel has the kernel
 built on optimus, which signs it with the one key penelope trusts besides
 the cache's, and copied to it first, since it's a small laptop Joel uses.
-Nothing else builds penelope's heaviest pieces: its updates offer
-methuselah's VM no big-parallel work. Its [README](machines/penelope/README.md) says more.
+Its updates send no piece to a builder, since methuselah's VM builds
+x86_64-linux only through Rosetta, where tests can fail that pass on
+penelope. Its [README](machines/penelope/README.md) says more.
 
 ## Changing core.nix Too
 
