@@ -50,8 +50,9 @@ in
   # starts again to read the VM's line.
   jitsusama.linux-builder.nixDaemon = "org.nixos.nix-daemon";
   # This daemon won't pass a build from optimus on to the VM, so optimus
-  # signs in to the VM itself, jumping through the builder account below,
-  # and penelope does the same for its own heavy builds.
+  # signs in to the VM itself, jumping through the builder account below.
+  # penelope may too, for a build asked of it by hand, such as one for
+  # aarch64-linux, which the VM builds natively; its updates never do.
   jitsusama.linux-builder.authorizedKeys = [
     optimusOffload
     penelopeBuilds

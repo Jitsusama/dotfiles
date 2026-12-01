@@ -75,9 +75,11 @@
 
   # The resolver answers a .local name with a link-local IPv6 address and
   # no interface, which ssh can't connect to, so it asks for IPv4 alone.
-  # Root reaches methuselah's Linux VM to build there as optimus does:
-  # through the Mac's builder account, whose key may only forward to the
-  # VM's SSH, with a key of root's own made once below.
+  # Root reaches methuselah's Linux VM as optimus does, for a build asked
+  # of it by hand, such as one for aarch64-linux, which the VM builds
+  # natively; penelope's updates build nothing there. It goes through the
+  # Mac's builder account, whose key may only forward to the VM's SSH,
+  # with a key of root's own made once below.
   programs.ssh.extraConfig = ''
     Host methuselah.local
       AddressFamily inet
@@ -169,13 +171,14 @@
     output = "nixosConfigurations.penelope.config.system.build.toplevel";
     # Every piece builds on penelope itself, two at a time with three cores
     # each, or comes from a cache or from optimus, which builds its kernel.
-    # Its heavy pieces went to methuselah's Linux VM until 1 December, which
-    # builds x86_64-linux only through Rosetta. Three tests that a program
-    # which can't start is told so failed there alone that night
-    # (night-shift's, pi-spawner's and tuple-call's), so three updates
-    # failed, and a piece mustn't pass or fail by the builder it lands on.
-    # By our reading, untested, a start under Rosetta loses the error a
-    # failed start reports.
+    # Its heavy pieces went to methuselah's Linux VM, which builds
+    # x86_64-linux only through Rosetta, until 1 December. That night
+    # three tests failed there and nowhere else (night-shift's,
+    # pi-spawner's and tuple-call's), each checking that a program which
+    # can't start is told so, and three updates failed with them. A piece
+    # mustn't pass or fail by the builder it lands on. By our reading,
+    # untested, a start under Rosetta loses the error a failed start
+    # reports.
     # A whole system's build of 1,757 pieces grew the daemon's worker to
     # about 8 GB on this 7.4 GB laptop and oomd stopped it, and the worker
     # grows the same wherever its pieces build. In batches of at most 100, no

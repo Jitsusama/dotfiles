@@ -404,6 +404,45 @@ let
       penelope-builds-its-own-updates =
         let
           inherit (penelope.config.jitsusama) update-to-main;
+          inherit (penelope.config) nix systemd environment;
+          lines = lib.splitString "\n" nix.extraOptions;
+          # A line of extraOptions setting builders, or adding to them,
+          # to anything but nothing: an empty one, a comment after it or
+          # not, turns remote builds off.
+          namesBuilders =
+            line:
+            builtins.match "[[:space:]]*(extra-)?builders[[:space:]]*=.*" line != null
+            && builtins.match "[[:space:]]*(extra-)?builders[[:space:]]*=[[:space:]]*(#.*)?" line == null;
+          # A line bringing in another file, which could name a builder no
+          # line here shows, as methuselah brings in its own.
+          bringsInAFile = line: builtins.match "[[:space:]]*!?include[[:space:]].*" line != null;
+          # What each matcher must answer for a line, since penelope's own
+          # extraOptions holds none of these and can't show one misread.
+          namesCases = {
+            "builders = ssh-ng://b x86_64-linux" = true;
+            "  extra-builders=ssh://b" = true;
+            "builders =" = false;
+            "builders = # off" = false;
+            "builders-use-substitutes = true" = false;
+            "# builders = ssh://b" = false;
+          };
+          includeCases = {
+            "!include /etc/nix/builders.conf" = true;
+            "  include builders.conf" = true;
+            "# include builders.conf" = false;
+          };
+          misread = judge: cases: lib.filter (line: judge line != cases.${line}) (lib.attrNames cases);
+          # Nix reads NIX_CONFIG after nix.conf, and /etc/xdg/nix/nix.conf
+          # beside it, so either could name a builder for the daemon or
+          # for the update that asks it.
+          configIn = env: env ? NIX_CONFIG;
+          unset =
+            value:
+            builtins.elem value [
+              null
+              ""
+              [ ]
+            ];
         in
         holds "penelope-builds-its-own-updates" [
           {
@@ -411,14 +450,36 @@ let
             broke = "penelope's updates send pieces to builders, such as methuselah's Rosetta VM, where a test can fail that passes on penelope.";
           }
           {
+            # With no machine named, NixOS leaves builders null and writes
+            # no /etc/nix/machines, which Nix's own default reads.
             holds =
-              # NixOS sets builders to null where no machine is named.
-              penelope.config.nix.buildMachines == [ ]
-              && builtins.elem (penelope.config.nix.settings.builders or null) [
-                null
-                ""
-              ];
-            broke = "penelope's Nix names a builder, so its updates' pieces can land where they don't build as they do on penelope.";
+              nix.buildMachines == [ ]
+              && !(penelope.config.environment.etc ? "nix/machines")
+              && unset (nix.settings.builders or null)
+              && unset (nix.settings.extra-builders or null);
+            broke = "penelope's Nix settings name a builder, so its updates' pieces can land where they don't build as they do on penelope.";
+          }
+          {
+            holds = !(lib.any namesBuilders lines);
+            broke = "penelope's Nix names a builder in a builders or extra-builders line of its extra options, so its updates' pieces can land where they don't build as they do on penelope.";
+          }
+          {
+            holds = misread namesBuilders namesCases == [ ] && misread bringsInAFile includeCases == [ ];
+            broke = "penelope-builds-its-own-updates misreads ${
+              lib.concatStringsSep ", " (misread namesBuilders namesCases ++ misread bringsInAFile includeCases)
+            }, so it can't be trusted to see a builder named there.";
+          }
+          {
+            holds =
+              !(configIn environment.variables)
+              && !(configIn (systemd.services.nix-daemon.environment or { }))
+              && !(configIn (systemd.services.update-to-main.environment or { }))
+              && !(environment.etc ? "xdg/nix/nix.conf");
+            broke = "penelope gives Nix settings through NIX_CONFIG or /etc/xdg/nix/nix.conf, which can name a builder this check can't see.";
+          }
+          {
+            holds = !(lib.any bringsInAFile lines);
+            broke = "penelope's extra Nix options bring in a file, which can name a builder this check can't see.";
           }
           {
             holds = update-to-main.batches != null;
