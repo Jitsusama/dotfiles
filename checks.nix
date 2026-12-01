@@ -404,6 +404,24 @@ let
       penelope-builds-its-own-updates =
         let
           inherit (penelope.config.jitsusama) update-to-main;
+          inherit (penelope.config) nix;
+          lines = lib.splitString "\n" nix.extraOptions;
+          # A line of extraOptions setting builders, or adding to them,
+          # to anything but nothing: an empty one turns remote builds off.
+          namesBuilders =
+            line:
+            builtins.match "[[:space:]]*(extra-)?builders[[:space:]]*=.*" line != null
+            && builtins.match "[[:space:]]*(extra-)?builders[[:space:]]*=[[:space:]]*" line == null;
+          # A line bringing in another file, which could name a builder no
+          # line here shows, as methuselah brings in its own.
+          bringsInAFile = line: builtins.match "[[:space:]]*!?include[[:space:]].*" line != null;
+          unset =
+            value:
+            builtins.elem value [
+              null
+              ""
+              [ ]
+            ];
         in
         holds "penelope-builds-its-own-updates" [
           {
@@ -411,19 +429,22 @@ let
             broke = "penelope's updates send pieces to builders, such as methuselah's Rosetta VM, where a test can fail that passes on penelope.";
           }
           {
+            # With no machine named, NixOS leaves builders null and writes
+            # no /etc/nix/machines, which Nix's own default reads.
             holds =
-              # With no machine named, NixOS leaves builders null and writes
-              # no /etc/nix/machines, and a builders line in extraOptions
-              # would win over both.
-              penelope.config.nix.buildMachines == [ ]
-              && builtins.elem (penelope.config.nix.settings.builders or null) [
-                null
-                ""
-              ]
-              && !(lib.any (line: builtins.match "[[:space:]]*builders[[:space:]]*=.*" line != null) (
-                lib.splitString "\n" penelope.config.nix.extraOptions
-              ));
-            broke = "penelope's Nix names a builder, so its updates' pieces can land where they don't build as they do on penelope.";
+              nix.buildMachines == [ ]
+              && !(penelope.config.environment.etc ? "nix/machines")
+              && unset (nix.settings.builders or null)
+              && unset (nix.settings.extra-builders or null);
+            broke = "penelope's Nix settings name a builder, so its updates' pieces can land where they don't build as they do on penelope.";
+          }
+          {
+            holds = !(lib.any namesBuilders lines);
+            broke = "penelope's Nix names a builder in a builders or extra-builders line of its extra options, so its updates' pieces can land where they don't build as they do on penelope.";
+          }
+          {
+            holds = !(lib.any bringsInAFile lines);
+            broke = "penelope's extra Nix options bring in a file, which can name a builder this check can't see.";
           }
           {
             holds = update-to-main.batches != null;
