@@ -412,8 +412,12 @@ let
           }
           {
             holds =
+              # NixOS sets builders to null where no machine is named.
               penelope.config.nix.buildMachines == [ ]
-              && (penelope.config.nix.settings.builders or "") == "";
+              && builtins.elem (penelope.config.nix.settings.builders or null) [
+                null
+                ""
+              ];
             broke = "penelope's Nix names a builder, so its updates' pieces can land where they don't build as they do on penelope.";
           }
           {
